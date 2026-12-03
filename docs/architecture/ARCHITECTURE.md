@@ -3,7 +3,7 @@
 Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
 
 ## Deployment shape and modules
-**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹15,000 envelope realistic. The list originally suggests: `Next.js, Node.js, PostgreSQL, WhatsApp API`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
+**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹29,500 envelope realistic. The list originally suggests: `Next.js, Node.js, PostgreSQL, WhatsApp API`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
 Modules: identity/configuration → member, checkin, renewal → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
 

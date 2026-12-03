@@ -1,6 +1,6 @@
 # Product requirements — GymTrackr
 
-Status: approved for build. Budget envelope: ₹15,000.
+Status: approved for build. Budget envelope: ₹29,500.
 
 ## Business problem
 Gyms lose renewals due to no follow-up. The original business claims are supplied assumptions, not independently validated market statistics.

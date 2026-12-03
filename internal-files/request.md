@@ -23,8 +23,8 @@ Member QR check-in, diet plan PDFs, renewal auto-reminder.
 - **F4:** Queue approved membership renewal reminders.
 
 ## Budget the request would carry
-- Proposed: ₹15,000
-- Same amount in paise for `POST /requests`: 1500000
+- Proposed: ₹29,500
+- Same amount in paise for `POST /requests`: 2950000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set

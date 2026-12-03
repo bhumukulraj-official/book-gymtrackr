@@ -1,37 +1,52 @@
 # Deployment, integrations and operations — GymTrackr
 
-Status: approved instructions, not a record of an existing deployment. Runtime: Next.js full-stack application with server-side domain modules. Repository, build commands, provider account IDs and production URLs will be filled from the actual implementation; none are fabricated.
+Status: **proposed runbook, not a record of an existing deployment**. No source repository, host, reminder provider, database, PDF storage or production URL exists yet. Runtime: one Next.js full-stack application with private PDF storage, a bounded reminder worker and PostgreSQL. Exact commands and variable names below are proposed and must be pinned to the implementation at M1.
 
 ## Client-owned prerequisites
-Confirm domain/hosting owner, least-privileged database/storage accounts, budget cap, billing owner, integration permissions, test contact/data and one escalation contact. Suggested services in the idea list: `Next.js, Node.js, PostgreSQL, WhatsApp API`. These are not evidence that credentials, credits or production access already exist.
+
+- One Node.js-supported host/managed Next.js environment with HTTPS, one PostgreSQL database and private diet-PDF storage.
+- One approved WhatsApp/SMS reminder provider with template/sender and sandbox/live access (GT-05). One staff device/browser for QR check-in.
+- Client gym owner supplies plans/start/expiry/renewal/grace rules (GT-01), QR payload/secret/rotation/revocation (GT-02), duplicate check-in/expired scan/void rights (GT-03), diet PDF type/size/pages/trainer assignment/member access/retention (GT-04), reminder channel/template/consent/schedule/approval (GT-05), staff/trainer/member permissions, representative fixtures and acceptance signatory.
+- The client pays reminder-provider, hosting, storage and message fees directly. No biometric, payment collection or automated diet-generation account is required.
 
 ## Provider-specific readiness
-- QR codes must not expose contact details.
-- Do not generate medical nutrition advice.
-- Reminder opt-in required.
 
-Use provider sandboxes until account review is complete. Write down approved scopes, callback/webhook URL, secret rotation procedure, rate/usage limits, account recovery owner and recurring fee in the actual handover. A provider failure must not be converted into fake successful output. If unsupported, agree a manual/import fallback and revised scope.
+Close GT-01 to GT-06 before activation. Verify `../architecture/INTEGRATION_CONTRACT.md` in sandbox/test mode: approved template/consent, delivery status and failure retry. Test signed QR check-in on the staff device and private diet-PDF access. A provider failure must leave a visible failed reminder, not a false sent/delivered state; an expired membership scan must not create a valid check-in.
 
 ## Environment separation
-Separate development, staging and production credentials and databases. Minimum configuration categories (exact variable names are implementation-defined): app origin, database connection, auth/session secret if web app, private object storage where used, provider credentials/webhook secret, job schedule and usage cap. Never commit real secrets, customer files or live tokens. Provide a redacted .env.example in the eventual source handover.
 
-## Deployment sequence
-1. Pin supported dependencies/lockfile and test on the selected runtime. Use the simplest hosting arrangement that supports the actual worker duration, cron, WebSockets and storage needs; serverless is not automatically suitable for long AI/voice/backup jobs.
-2. Provision scoped database/storage, restrict network access, configure HTTPS/domain and secret management. Back up before migrations; run forward-compatible migrations using a controlled account.
-3. Deploy staging, run F1–F4 smoke and failure tests, and verify provider sandbox callbacks. Confirm raw-body handling for signed callbacks when required.
-4. Configure job scheduling/retries, alert recipient, retention and spending limits. Client explicitly approves third-party charges before activation.
-5. Deploy production only after approval. Run authorized smoke check and capture version, migration and result. Keep a previous working release for rollback; schema rollback may require a forward fix or restore, not a blind downgrade.
+Use separate synthetic development, staging and production gyms, databases, reminder senders and PDF prefixes. Proposed configuration names (final names are implementation-defined and must appear in a redacted `.env.example`):
 
-## Backups and recovery
-Daily encrypted DB/configuration backup for persistent data; private object retention/versioning where files are used. Confirm retention and restore ownership before launch; proposed baseline is seven daily copies, not an agreed SLA. Restore at least one isolated sample before acceptance and after material schema changes. Recovery targets and acceptable data loss require client agreement. Never test restore over production first.
+- `APP_ORIGIN`, `DATABASE_URL`, `SESSION_SECRET`, `MEMBER_QR_SECRET` — application origin, PostgreSQL, staff/member sessions and signed member QR.
+- `PLAN_RULES_JSON`, `EXPIRY_GRACE_DAYS`, `RENEWAL_PROJECTION_RULE` — approved membership/renewal behavior.
+- `QR_ROTATION_RULE`, `CHECKIN_DUPLICATE_WINDOW`, `EXPIRED_SCAN_POLICY` — check-in behavior.
+- `DIET_PDF_STORAGE_DIR` or `DIET_PDF_BUCKET`, `DIET_PDF_MAX_BYTES`, `DIET_PDF_MAX_PAGES`, `DIET_PDF_ALLOWED_TYPES` — private PDF constraints.
+- `REMINDER_PROVIDER`, `REMINDER_API_BASE_URL`, `REMINDER_API_KEY`, `REMINDER_SENDER`, `REMINDER_TEMPLATE_ID`, `REMINDER_WEBHOOK_SECRET`, `REMINDER_SCHEDULE`, `REMINDER_MAX_ATTEMPTS` — approved reminder path.
+- `BACKUP_RETENTION_DAYS`, `LOG_LEVEL` — recovery baseline and sanitized logging.
+
+Never commit member health/diet data, QR secrets, provider keys or session secrets. Use synthetic members until production consent/retention is approved.
+
+## Proposed commands and deployment sequence
+
+1. Pin Node.js and dependencies in the lockfile. Install with `npm ci`, run checks with `npm test` and build with `npm run build`.
+2. Provision PostgreSQL and private PDF storage. Back up before migration, then apply the controlled migration (proposed `npx prisma migrate deploy`). Restrict network, database and storage access.
+3. Deploy staging with `npm run start` behind HTTPS and start the proposed reminder worker with `npm run worker`. Configure the reminder sandbox webhook with signature verification where supported. Run F1–F4 smoke and failure cases: expired membership, duplicate check-in, unauthorized PDF, missing consent and failed reminder.
+4. Verify plan/expiry/renewal projection, QR rotation/revocation, duplicate/expired scan handling, trainer-authored PDF assignment/private access, approved renewal queue and provider status. Replay reminder jobs and confirm no duplicate message.
+5. Deploy production only after client approval. Record version, migration, plan/QR/template versions and smoke result. Keep the previous release for rollback; schema rollback may require a forward fix or restore.
+
+## Backups, retention and recovery ownership
+
+The client gym owner/technical contact owns database/PDF backups, reminder account recovery and member/health-data retention. Proposed baseline until GT-06 closes: daily encrypted PostgreSQL and private-PDF backups with seven daily copies, stored separately from production credentials. Restore at least one isolated sample before M3 and after material schema changes. Member/check-in/diet/reminder retention and deletion require written agreement. Recovery point/time and acceptable data loss are not sold as an SLA.
 
 ## Monitoring and cost control
-Observe application failures, failed/old jobs, provider error/rate-limit count, latency, storage growth and service usage/spend; alert through one client-approved channel without personal payloads or secrets. Worker tools report last successful run. Set bounded retries with exponential backoff and stop after repeated permanent failures for operator review. Pause expensive features at the approved budget cap.
+
+Observe check-in errors, QR abuse/expired scans, PDF access/storage growth, reminder failures/old jobs, database health and backup age. Alert through one client-approved channel without member health/contact payloads or secrets. Track reminder/hosting/storage usage against the approved cap and pause sends on repeated permanent failure or budget exhaustion.
 
 ## Minimal incident runbook
-- Provider outage/expired token: pause external writes, preserve queued work, notify owner, rotate/re-authorize and replay idempotently after recovery.
-- Incorrect generated/calculated output: disable publication, retain version/audit evidence, obtain human correction and identify affected records.
-- Data exposure: revoke affected access/keys, stop public shares, preserve sanitized evidence and notify the responsible client contact; follow client-approved legal response process.
-- Bad deploy/data issue: stop jobs, compare version/migration, roll application back only if schema-compatible; otherwise forward fix or isolated restore with approval.
 
-Support contact, production URLs, actual commands, health path, observability destination and recovery test results are required at handover and currently **not supplied**.
+- **Reminder provider outage/expired credential:** pause sends, preserve queued reminders, rotate/re-authorize and replay idempotently; verify no duplicate messages.
+- **Incorrect membership/check-in:** pause check-in mutations, preserve QR/check-in evidence, correct the plan/rule and reconcile affected members with staff.
+- **Member/diet data exposure:** revoke affected sessions/PDF access/QR secrets as appropriate, stop public sharing, preserve sanitized evidence and notify the gym owner.
+- **Bad deploy/migration:** stop worker/writes, compare version/migration, roll back only if schema-compatible; otherwise forward-fix or restore with approval.
+
+Support contact, production URL, actual commands, health path, observability destination and recovery test results are required at handover and currently **not supplied**.

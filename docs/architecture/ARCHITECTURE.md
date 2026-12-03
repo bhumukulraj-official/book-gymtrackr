@@ -1,40 +1,51 @@
 # Architecture — GymTrackr
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹29,500 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Decision records are in `adr/`.
 
 ## Deployment shape and modules
-**Next.js full-stack application with server-side domain modules.** Prefer one deployable business backend to keep the ₹29,500 envelope realistic. The list originally suggests: `Next.js, Node.js, PostgreSQL, WhatsApp API`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → member, checkin, renewal → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with private PDF storage and a bounded reminder worker.** Modules: staff/trainer/member identity → membership/plan/expiry → signed member QR/check-in → trainer PDF upload/assignment/private access → renewal eligibility/approval/provider send → audit. Every mutation passes server-side validation and gym/member scope authorization. No biometric, payment collection or automated diet-generation module exists.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: membership/plan → QR issue/rotation → online scan/validity/duplicate check → check-in. Expiry evaluation → queued renewal → staff approval → provider send/status. PDFs are private and member-scoped. Provider failure leaves retryable state and no false success.
 
-## Conceptual data model
-- `Member(name,phone,expiresAt)`
-- `Checkin(memberId,at,tokenHash)`
-- `Reminder(memberId,dueAt,status)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Member(id,businessId,memberNumber,name,contactRef,status,trainerId)` — Staff read/write; Trainer read assigned; Member read own.
+- `Membership(id,memberId,planId,startsAt,expiresAt,status,renewalHistory,version)` — Staff read/write/renew; Trainer read assigned; Member read own; Worker read eligibility.
+- `MemberQR(id,memberId,tokenHash,version,status,issuedAt,rotatedAt)` — Staff read/issue/rotate; Member read own; Worker/Entrance validate. Unique active token/version.
+- `CheckIn(id,memberId,membershipId,qrVersion,result,reason,scannedBy,scannedAt)` — Staff read/create/void under policy; Trainer read assigned if granted; Member read own.
+- `DietDocument(id,memberId,title,version,fileKey,uploadedBy,status)` — Staff/Trainer read/write within assignment; Member read own assigned; private file key.
+- `RenewalReminder(id,membershipId,scheduleRule,templateVersion,idempotencyKey,status,providerReference,sanitizedError,approvedBy,nextAttemptAt)` — Staff read/approve/retry; Worker create/update; Member receives own message only.
+- `ProviderEvent(id,businessId,providerEventId,payloadHash,processedAt)` — Worker create; unique provider event ID.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Staff read; service append. Redact contacts/tokens.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Membership history and QR versions are retained. Unique reminder idempotency key and provider event ID. Exact constraints/retention are implemented after GT-01 to GT-06 close.
 
 ## State flow and invariants
+
 `active → expiring → expired → renewed`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+- Valid membership starts `active`; the approved expiry window moves `active → expiring`; passing expiry moves `expiring → expired`.
+- Approved renewal with new plan/dates: `expiring/expired → renewed`, then the current projection is `active` under GT-01 with history preserved.
+- QR issue/rotation/check-in does not change membership state. Check-in records validity at scan time; duplicate scans follow GT-03 and never create duplicate valid check-ins.
+- Diet PDF upload/version/assignment is independent of membership state; access follows GT-04 and assignment.
+- Renewal eligibility creates a queued reminder; staff approval is required before send. Provider status updates reminder only, not membership. Duplicate schedule/send requests are idempotent.
+
+Reject invalid transitions and stale versions. A failed scan/save/send leaves the prior state unchanged and visible for retry.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-gym scope. Every member, membership, QR, check-in, PDF and reminder query checks gym/role/member ownership; anonymous access is denied.
+- Use one maintained auth mechanism with secure sessions. Staff manage; trainers access assigned members/PDFs; members access own artifacts; worker cannot approve its queue or alter memberships.
+- Validate QR signatures/rotation, membership validity, duplicate windows, PDF type/size and reminder consent/template. Parameterize database access.
+- Store QR token hashes and PDFs privately; serve authorized downloads. Record audit for membership, QR, check-in, PDF, reminder and denied attempts.
+- Use synthetic members/provider test mode until production approval. Agree retention/backup, consent and offboarding before live data.
 
 ## Product-specific safety / design decisions
-- QR codes must not expose contact details.
-- Do not generate medical nutrition advice.
-- Reminder opt-in required.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- QR is signed, scoped and rotatable; expired/revoked/copied QR handling follows the approved rule.
+- Diet PDFs are trainer-authored; no automated personalized diet advice is generated.
+- Renewal reminders require eligibility, consent and staff approval; opt-out is honored and provider failure is visible.
+- Membership and reminder states are separate; a provider callback never renews a membership.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `adr/`.

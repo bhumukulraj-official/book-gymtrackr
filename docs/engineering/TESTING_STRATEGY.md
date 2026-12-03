@@ -1,33 +1,36 @@
 # Testing and acceptance — GymTrackr
 
-Proposed plan; **no tests have been executed and no acceptance passed**.
+Status: **cases defined; execution not yet recorded**. Use synthetic members/plans, QR scans, trainer PDFs and reminder provider test mode. Every case needs fixture, environment, provider mode, result, timestamp, reviewer and sanitized evidence.
 
-## Feature traceability
-| Test / requirement | Scenario | Expected evidence |
-|---|---|---|
-| AT-01 / F1 | Manage one gym membership list | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-02 / F2 | Generate member QR codes and record check-ins | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-03 / F3 | Upload trainer-authored diet PDFs | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-04 / F4 | Queue approved membership renewal reminders | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
+## Feature acceptance cases
 
-## Domain-specific review
-- Verify the exact sequence `active → expiring → expired → renewed` on approved fixtures, including a rejected/failed branch; record actual transition guards in implementation tests.
-- Validate the entity relationships in ARCHITECTURE.md: deleting or editing one member cannot corrupt related checkin records; archived records follow the agreed retention policy.
-- Review each product-specific constraint below with a named business owner, not only a developer:
-- QR codes must not expose contact details.
-- Do not generate medical nutrition advice.
-- Reminder opt-in required.
+| ID | Feature | Pass case | Fail case |
+|---|---|---|---|
+| GT-F1-P / GT-F1-F | Membership list | **Pass:** staff creates a valid member/plan/start/expiry/status and sees the correct active/expiring/expired projection. | **Fail:** invalid dates/plan or duplicate member leaves the list unchanged; trainer/member/anonymous cannot manage or read other members. |
+| GT-F2-P / GT-F2-F | QR/check-in | **Pass:** staff issues/rotates a signed QR and a valid scan records one check-in with membership validity and timestamp. | **Fail:** invalid/expired/revoked QR, expired membership or duplicate scan follows GT-03 and creates no extra valid check-in; member cannot scan or use another's QR; cross-gym access is denied. |
+| GT-F3-P / GT-F3-F | Diet PDFs | **Pass:** an authorized trainer/staff uploads a valid PDF for an assigned member and that member can read only the assigned document. | **Fail:** invalid/oversize/corrupt PDF leaves prior documents unchanged; member cannot upload or read another's PDF; trainer cannot access unassigned members; anonymous is denied. |
+| GT-F4-P / GT-F4-F | Renewal reminders | **Pass:** an eligible consented membership enters the queue, staff approves and the provider status is recorded for the approved template. | **Fail:** no consent/opt-out, invalid recipient or provider failure leaves failed/retryable state and no false success; worker cannot approve its queue; duplicate schedule/send creates no duplicate message. |
 
-## Automated checks before release
-- Unit: validation boundaries, state guards, deterministic totals/rules and timezone-sensitive dates. Financial units must survive save/read/export without a 100x error.
-- Integration: DB constraints, provider sandbox request/response mapping, denied OAuth scope, timeout/rate limit and expired credentials. No mock-only “production ready” claim.
-- Retry/concurrency: resend one input/event twice, crash after persistence and retry, then prove no duplicate irreversible action. Test concurrent requests to a scarce slot/stock/ticket when applicable.
-- Access control: anonymous user denied on private routes; user A cannot read/update user B objects; operator access cannot disclose secrets. Worker-only configuration permissions tested instead of irrelevant signup tests.
-- Abuse: oversize/malformed upload, injected HTML/script, prompt injection for AI paths, invalid webhook signature and unsafe URLs where those surfaces exist.
-- End-to-end: approved fixture through F1–F4 to final visible artifact/history; UI loading/empty/error/retry states and keyboard/mobile checks where UI exists.
+## Membership, QR and provider checks
 
-## Operational acceptance
-Deploy staging, run smoke test, restore backup into isolated storage/database and verify one representative record/artifact. Validate error notifications without posting private data. Record tested provider sandbox versus production clearly, with consent for any production test transaction.
+- Verify every transition in `PILOT_SPEC.md` §"State and action rules", including grace/expiry, renewal and reminder independence.
+- Test QR tampering, rotation/revocation, copied QR, expired membership and duplicate scan windows.
+- Replay reminder schedule/send requests and provider callbacks; confirm one logical message and correct opt-out suppression.
+- Verify PDF access after reassignment/expiry under GT-04 and no generated diet advice appears.
+
+## Security and operational checks
+
+- Staff/trainer/member/worker permissions are enforced server-side; member sees only own QR/PDF/status; anonymous is denied.
+- PDFs, QR payloads, logs and reminders exclude unnecessary personal/provider data; retention and consent are verified.
+- Staging smoke, backup restore and one representative membership/QR/check-in/PDF/reminder verification are recorded before M3.
 
 ## Release gate / evidence register
-No unresolved critical/high security or data-loss defects; business owner approves F1–F4 and exclusions. Record test ID, fixture, environment, result, timestamp, sanitized screenshot/log and reviewer in the actual handover. All current results are **NOT RUN**. Numeric load/accuracy targets require agreed representative samples; no benchmark is invented here.
+
+No unresolved critical/high security, cross-member access, attendance-integrity, duplicate-message or data-loss defect is accepted. The gym owner approves F1–F4, plan/QR/PDF/reminder rules and exclusions. All current results are **NOT RUN**.
+
+| Evidence item | Required record |
+|---|---|
+| Test execution | Test ID, fixture ID, environment, provider mode, result, timestamp and reviewer |
+| Membership/QR evidence | Plan/expiry/renewal, QR version/rotation and check-in result |
+| PDF/reminder evidence | Document access/version, consent, approval, idempotency and provider status |
+| Handover | Accepted limitations, retention owner and client signatory |

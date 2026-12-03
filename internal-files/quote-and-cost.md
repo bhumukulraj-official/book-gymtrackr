@@ -28,8 +28,13 @@ Quote line items on the studio API use rupees.
 Biometric hardware, multi-gym tenancy, automated personalized diet advice. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
 
 ## Still open before a quote is sent
-- Tax inclusive or exclusive
-- Revisions included
-- Whether a contract signature is required
-- Quote valid-until date
-- Warranty, support, cancellation and IP terms
+
+| Item | Owner | Status | Due gate / build impact |
+|---|---|---|---|
+| GT-01 plans/start/expiry/renewal/grace/projection | Client gym owner | Open — blocker | M1; blocks membership/renewal |
+| GT-02 QR payload/secret/rotation/revocation/access | Client gym owner + Studio lead | Open — blocker | M1; blocks check-in |
+| GT-03 duplicate window/expired scan/void rights | Client gym owner | Open — blocker | M1; blocks check-in |
+| GT-04 diet PDF limits/trainer assignment/member access/retention | Client gym owner | Open — blocker | M2; blocks PDFs |
+| GT-05 reminder channel/provider/template/consent/schedule/approval | Client gym owner + provider | Open — blocker | M1; blocks reminders |
+| GT-06 staff/trainer/member permissions, fixtures and acceptance signatory | Client owner | Open — blocker | M2/M3; blocks acceptance |
+| GT-07 tax inclusive/exclusive, revisions, contract signature, quote validity, warranty, support, cancellation and IP | Studio lead + Client owner | Open — commercial gate | Blocks quote/contract |

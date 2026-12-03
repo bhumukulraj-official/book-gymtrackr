@@ -1,6 +1,6 @@
 # Scope and commercial plan — GymTrackr
 
-**Approved scope and budget.** Price: **₹29,500**. Scope changes need a written change request.
+**Proposed bounded pilot, pending client acceptance.** The original request remains in `internal-files/request.md`; this file records the recommended pilot boundary after the delivery review. Price: **₹29,500**. Scope changes need a written change request.
 
 ## Included pilot
 1. **F1:** Manage one gym membership list.
@@ -11,7 +11,7 @@
 One business, one operator unless a requirement explicitly needs branch/staff/end-user roles; one production environment; only the connectors and limits stated above. Where SCOPE differs from the broad portfolio tagline, this bounded pilot governs the proposal.
 
 ## Explicitly excluded / later phase
-Biometric hardware, multi-gym tenancy, automated personalized diet advice. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
+Biometric hardware, multi-gym tenancy, automated personalized diet advice, payment collection and unapproved reminder channels. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
 
 ## Provisional development allocation
 | Work package | Amount |

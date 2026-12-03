@@ -1,38 +1,49 @@
 # Product requirements — GymTrackr
 
-Status: approved for build. Budget envelope: ₹29,500.
+Status: proposed for client confirmation. Budget envelope: ₹29,500. BRD, per-feature behavior and open decisions: `PILOT_SPEC.md`.
 
-## Business problem
-Gyms lose renewals due to no follow-up. The original business claims are supplied assumptions, not independently validated market statistics.
+## Business need and payer
+
+Independent gyms track memberships in registers, check attendance manually and chase renewals in chat. The buyer is one gym owner/manager; the buyer pays the studio **₹29,500** and pays WhatsApp/hosting/message fees directly. Today staff maintain a membership sheet, mark visits manually, share trainer diet PDFs as files and message expiring members individually. The job is to maintain one membership list, generate member QR codes and record check-ins, upload trainer-authored diet PDFs and queue approved renewal reminders. The buyer can show current membership/attendance, controlled member documents and an approved renewal queue.
 
 ## Users and intended result
-- **Business owner/operator:** Gym / Fitness Studio; approves settings, outputs and exceptions.
-- **End user/data subject:** the customer, member, applicant, signer or other affected person where the workflow requires one. Exact permissions and consent are confirmed at kickoff; no public signup by default.
+
+- **Gym staff/admin:** manages members/plans, issues/rotates QR, records/voids check-ins, uploads/assigns PDFs and approves/queues reminders.
+- **Trainer:** uploads/authors diet PDFs for assigned members if granted; cannot manage billing/renewals.
+- **Member:** accesses only own current QR, assigned diet PDFs and membership/renewal status; cannot scan/check in or edit membership.
+- **Worker/service:** evaluates expiry/renewal eligibility and sends approved reminders; cannot approve its own queue or alter membership.
+- **Anonymous/public:** no access. See `PILOT_SPEC.md` for the permission matrix.
 
 ## Pilot functional requirements
-1. **F1:** Manage one gym membership list.
-2. **F2:** Generate member QR codes and record check-ins.
-3. **F3:** Upload trainer-authored diet PDFs.
-4. **F4:** Queue approved membership renewal reminders.
+
+1. **F1:** Manage one gym membership list with plans, validity, status and renewal history.
+2. **F2:** Generate signed/rotatable member QR codes and record check-ins with membership validity and duplicate rules.
+3. **F3:** Upload trainer-authored diet PDFs with private, member-scoped access.
+4. **F4:** Queue staff-approved, consented renewal reminders with provider status and idempotent retry.
 
 ## Main user journey
-The operator configures the approved inputs and provider sandbox → submits one eligible case → reviews the primary result → approves any external action → confirms the result/history. Human fallback remains available if an integration or model fails.
+
+Staff creates a membership and issues a member QR. A valid scan records a check-in; expired/duplicate scans follow policy. Trainers upload PDFs for assigned members. The worker identifies expiring memberships, staff approves the reminder and the provider status is recorded. No automated diet advice, biometric check-in or payment collection occurs.
 
 Domain lifecycle proposal: `active → expiring → expired → renewed`.
 
 ## Acceptance and success evidence
-- Demonstrate F1–F4 using client-approved synthetic fixtures and retain sanitized evidence in the handover checklist.
-- Validate one normal case, one invalid input, one permission failure and one provider failure before go-live. See TESTING_STRATEGY.md for feature-specific checks.
-- No unsupported claims of accuracy, legal/tax compliance, saved costs, revenue uplift or production performance. Agree numeric targets using a real representative pilot dataset before acceptance.
-- For asynchronous actions, show queued/failed/retry state rather than an incorrect success message. No silent data loss or duplicate external action on a retried input.
+
+- Demonstrate F1–F4 using the pass/fail cases in `../engineering/TESTING_STRATEGY.md`; retain sanitized evidence in the handover checklist.
+- Prove QR tampering/rotation/revocation, expired/duplicate scans, member PDF isolation, consent/opt-out and idempotent reminders before go-live.
+- Prove member/trainer/staff/worker permissions and that a provider callback cannot renew a membership.
+- No biometric hardware, multi-gym tenancy, automated personalized diet advice or payment collection claim. Agree numeric targets using representative members before acceptance.
 
 ## Dependencies and launch constraints
-- QR codes must not expose contact details.
-- Do not generate medical nutrition advice.
-- Reminder opt-in required.
+
+- The client supplies plan/expiry/renewal rules, QR content/rotation, duplicate check-in behavior, PDF access/size, reminder channel/opt-in/schedule and member access (`PILOT_SPEC.md` §3).
+- One gym, one staff role set, one membership plan catalog, one QR scheme, one reminder channel/template and one production environment.
+- No biometric hardware, multi-gym tenancy, automated personalized diet advice or payment collection.
 
 ## Non-functional baseline
-Use HTTPS, server-side secrets, least-privileged operator access, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable primary screens where a web UI is included. Baseline workload is one business and the explicit limits above, not an unlimited multi-tenant SaaS. Availability, response-time and recovery SLAs are not sold at this price.
+
+Use HTTPS, server-side secrets, least-privileged staff/trainer/member access, signed QR token hashes, private PDF storage, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable member/scanner screens. Baseline workload is one gym, not a multi-gym platform. Availability, response-time and recovery SLAs are not sold at this price.
 
 ## Decisions required before build
-Confirm actual client, user roles, permission matrix, sample inputs, provider eligibility, allowed data processing region, consent/retention policy, expected volume and acceptance signatory. Confirm whether original claims deferred by SCOPE.md need a separately priced phase.
+
+See `PILOT_SPEC.md` §3. GT-01 through GT-06 are unresolved build/acceptance blockers; GT-07 is a commercial gate.
